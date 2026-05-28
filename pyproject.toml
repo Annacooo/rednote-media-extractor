@@ -1,0 +1,33 @@
+[project]
+name = "rednote-media-extractor"
+version = "0.1.0"
+description = "Local RedNote/Xiaohongshu image OCR and video transcript extractor."
+readme = "README.md"
+requires-python = ">=3.10,<3.13"
+dependencies = [
+    "fastapi>=0.115.0",
+    "faster-whisper>=1.1.0,<2",
+    "httpx>=0.27.0",
+    "jinja2>=3.1.0",
+    "onnxruntime>=1.18.0,<2",
+    "pillow>=10.3.0",
+    "pydantic>=2.7.0",
+    "python-docx>=1.1.2",
+    "python-multipart>=0.0.9",
+    "rapidocr>=3.4.0",
+    "uvicorn[standard]>=0.30.0",
+]
+
+[project.scripts]
+rednote-extractor = "xhs_image_ocr.cli:main"
+xhs-image-ocr = "xhs_image_ocr.cli:main"
+
+[build-system]
+requires = ["setuptools>=70"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+xhs_image_ocr = ["templates/*.html", "static/*.css", "static/*.js"]
