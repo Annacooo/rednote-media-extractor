@@ -19,7 +19,7 @@ from .utils import (
     is_xhs_url,
     timestamp,
 )
-from .transcribe import FasterWhisperTranscriber
+from .transcribe import transcribe_with_subprocess
 from .xhs_downloader import DownloaderMissingError, XHSDownloaderClient, download_image_urls, download_media_urls
 
 ProgressCallback = Callable[[int, str], None]
@@ -34,7 +34,7 @@ def extract(
     proxy: str | None = None,
     min_score: float = 0.3,
     progress: ProgressCallback | None = None,
-    whisper_model: str = "base",
+    whisper_model: str = "tiny",
 ) -> ExtractionResult:
     def report(percent: int, message: str) -> None:
         if progress:
@@ -95,11 +95,10 @@ def extract(
     if video_sources:
         try:
             report(72, f"找到 {len(video_sources)} 个视频，正在加载转写模型")
-            transcriber = FasterWhisperTranscriber(model_size=whisper_model)
             total_videos = len(video_sources)
             for video_index, (path, source, source_index, post_source) in enumerate(video_sources, start=1):
                 report(75 + int((video_index - 1) / total_videos * 20), f"视频转文字 {video_index}/{total_videos}")
-                result = transcriber.transcribe(path, source=source)
+                result = transcribe_with_subprocess(path, source=source, model_size=whisper_model)
                 result.index = source_index
                 result.post_source = post_source
                 video_results.append(result)

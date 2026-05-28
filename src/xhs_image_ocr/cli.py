@@ -22,7 +22,7 @@ def main() -> None:
     extract_parser.add_argument("--cookie", help="小红书 Cookie，可选")
     extract_parser.add_argument("--proxy", help="代理地址，可选，例如 http://127.0.0.1:7890")
     extract_parser.add_argument("--min-score", type=float, default=0.3, help="OCR 最低置信度")
-    extract_parser.add_argument("--whisper-model", default="base", help="视频转文字模型，默认 base，可改 tiny/base/small")
+    extract_parser.add_argument("--whisper-model", default="tiny", help="视频转文字模型，默认 tiny，可改 base/small")
 
     setup_parser = subparsers.add_parser("setup-downloader", help="安装或更新小红书下载器")
     setup_parser.add_argument("--path", default="tools/XHS-Downloader", help="安装目录")

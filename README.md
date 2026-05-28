@@ -100,7 +100,7 @@ uv run rednote-extractor extract "视频链接或路径" --whisper-model tiny
 uv run rednote-extractor extract "视频链接或路径" --whisper-model small
 ```
 
-模型越大，转写质量通常越好，但速度更慢、占用更高。默认使用 `base`。
+模型越大，转写质量通常越好，但速度更慢、占用更高。默认使用 `tiny`。
 
 ## 输出文件
 
@@ -131,7 +131,7 @@ RapidOCR 首次运行会准备模型，后续会快很多。
 
 ### 视频转写第一次很慢
 
-faster-whisper 首次运行会下载模型。默认模型是 `base`，想更快可以使用 `tiny`。
+faster-whisper 首次运行会下载模型。默认模型是 `tiny`；如果下载卡住，通常是 HuggingFace 网络访问较慢，可以配置代理后重试。
 
 ### 小红书链接解析失败
 

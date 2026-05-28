@@ -32,7 +32,9 @@ form.addEventListener("submit", async (event) => {
     }
     pollJob(data.job_id);
   } catch (error) {
-    statusEl.textContent = error.message;
+    statusEl.textContent = error.message === "Failed to fetch"
+      ? "连接本地服务失败，请刷新页面或重启服务后重试。"
+      : error.message;
     submitBtn.disabled = false;
   }
 });
@@ -168,7 +170,9 @@ async function pollJob(jobId) {
 
     pollTimer = setTimeout(() => pollJob(jobId), 1200);
   } catch (error) {
-    statusEl.textContent = error.message;
+    statusEl.textContent = error.message === "Failed to fetch"
+      ? "连接本地服务失败，请刷新页面或重启服务后重试。"
+      : error.message;
     submitBtn.disabled = false;
   }
 }
