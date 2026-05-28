@@ -24,12 +24,6 @@
           <label for="files">本地图片或视频</label>
           <input id="files" name="files" type="file" accept="image/*,video/*" multiple />
 
-          <label for="ocr-engine">图片 OCR 模式</label>
-          <select id="ocr-engine" name="ocr_engine">
-            <option value="paddle" selected>准确模式：PaddleOCR / PP-OCRv5</option>
-            <option value="rapid">快速模式：RapidOCR</option>
-          </select>
-
           <div class="actions">
             <button id="submit" type="submit">开始提取</button>
             <span id="status"></span>

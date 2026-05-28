@@ -22,12 +22,6 @@ def main() -> None:
     extract_parser.add_argument("--cookie", help="小红书 Cookie，可选")
     extract_parser.add_argument("--proxy", help="代理地址，可选，例如 http://127.0.0.1:7890")
     extract_parser.add_argument("--min-score", type=float, default=0.3, help="OCR 最低置信度")
-    extract_parser.add_argument(
-        "--ocr-engine",
-        choices=["paddle", "rapid"],
-        default="paddle",
-        help="图片 OCR 引擎：paddle 更准但较慢，rapid 更快但准确率较低",
-    )
     extract_parser.add_argument("--whisper-model", default="tiny", help="视频转文字模型，默认 tiny，可改 base/small")
 
     setup_parser = subparsers.add_parser("setup-downloader", help="安装或更新小红书下载器")
@@ -61,7 +55,6 @@ def main() -> None:
             cookie=args.cookie,
             proxy=args.proxy,
             min_score=args.min_score,
-            ocr_engine=args.ocr_engine,
             whisper_model=args.whisper_model,
         )
         print(f"完成：{result.markdown_path.resolve()}")

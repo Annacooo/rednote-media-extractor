@@ -1,30 +1,33 @@
 # RedNote Media Extractor
 
-本地运行的小红书 / RedNote 图文视频文稿提取工具。粘贴帖子链接或上传本地文件后，可以提取图片里的文字、视频里的语音文字稿，并导出为 Word、TXT、Markdown 和 JSON。
+本地运行的小红书 / RedNote 图文与视频文字提取工具。粘贴帖子链接或上传本地图片、视频后，可以批量提取图片里的文字、帖子原文、视频语音文字稿，并导出为 Word、TXT、Markdown 和 JSON。
+
+> 适合个人整理自己可正常访问的内容。不绕过验证码，不做高频抓取，不支持博主主页全量采集。
 
 ## 功能特性
 
-- [x] 支持小红书图文帖子：下载图片并批量 OCR
-- [x] 支持小红书视频帖子：下载视频并转写语音文字稿
-- [x] 支持本地图片、视频、文件夹批量处理
+- [x] 支持小红书 / RedNote 帖子链接解析
 - [x] 支持多链接批量输入：每行一个链接，也可以直接粘贴分享文案
-- [x] 自动解析帖子标题、正文、作者和标签
-- [x] 支持 PaddleOCR 准确模式和 RapidOCR 快速模式
-- [x] 智能整理 OCR 换行，输出更自然的段落
-- [x] 视频文字稿自动转为简体中文，并进行基础标点和分段整理
-- [x] 支持 Web 界面和命令行
+- [x] 支持图片 OCR，提取图片里的文字
+- [x] 支持自动解析帖子标题、正文、作者和标签
+- [x] 支持视频语音转文字稿
+- [x] 支持本地图片、视频、文件夹批量处理
+- [x] 支持智能整理 OCR 换行，输出更自然的段落
+- [x] 支持视频文字稿简体中文整理、基础标点和分段
+- [x] 支持进度条、批量任务状态和下载结果
 - [x] 支持导出 `docx`、`txt`、`md`、`json`
 
 ## 工作方式
 
-项目把下载、识别和导出拆成独立流程：
+项目把下载、识别、整理和导出拆成独立流程：
 
-1. 使用 [XHS-Downloader](https://github.com/JoeanAmier/XHS-Downloader) 解析小红书帖子并下载媒体文件
-2. 默认使用 PaddleOCR / PP-OCRv5 识别图片中的中文文字，也可切换 RapidOCR 快速模式
+1. 使用 [XHS-Downloader](https://github.com/JoeanAmier/XHS-Downloader) 解析帖子并下载媒体文件
+2. 使用 RapidOCR 识别图片中的中文文字
 3. 使用 faster-whisper 转写视频中的语音
-4. 生成结构化结果和可阅读文档
+4. 对 OCR 与转写结果做基础排版整理
+5. 生成可阅读文档和结构化结果
 
-## 配置要求
+## 环境要求
 
 - Windows 10/11、macOS 或 Linux
 - Python 3.10 到 3.12
@@ -35,7 +38,7 @@
 | --- | --- | --- |
 | CPU | 4 核 | 6 核及以上 |
 | RAM | 4 GB | 8 GB 及以上 |
-| GPU | 非必须 | 有独显会更快 |
+| GPU | 非必需 | 有独显会更快 |
 
 ## 快速开始
 
@@ -104,15 +107,6 @@ uv run rednote-extractor extract "视频链接或路径" --whisper-model small
 
 模型越大，转写质量通常越好，但速度更慢、占用更高。默认使用 `tiny`。
 
-选择图片 OCR 引擎：
-
-```powershell
-uv run rednote-extractor extract "图片或帖子链接" --ocr-engine paddle
-uv run rednote-extractor extract "图片或帖子链接" --ocr-engine rapid
-```
-
-`paddle` 更适合中文长图和截图，准确率更高但第一次会下载模型；`rapid` 更轻、更快。
-
 ## 输出文件
 
 结果默认保存在 `outputs/<时间>/`：
@@ -120,11 +114,11 @@ uv run rednote-extractor extract "图片或帖子链接" --ocr-engine rapid
 - `result.docx`：Word 文档
 - `result.txt`：纯文本
 - `result.md`：Markdown
-- `result.json`：结构化数据，包含原始 OCR 行和视频分段
+- `result.json`：结构化数据，包含原始 OCR 行、帖子信息和视频分段
 - `images/`：下载或上传的图片
 - `videos/`：下载或上传的视频
 
-## Cookie 和风控
+## Cookie 和访问限制
 
 小红书链接能否成功解析，取决于帖子是否可访问以及平台风控。遇到失败时，可以：
 
@@ -132,29 +126,47 @@ uv run rednote-extractor extract "图片或帖子链接" --ocr-engine rapid
 - 配置自己的 `XHS_COOKIE`
 - 先手动保存图片或视频，再上传本地文件处理
 
-本项目不会绕验证码，不做高频抓取，不长期保存别人的媒体文件。
+项目不会绕过验证码，不会进行高频抓取，也不会长期保存别人的媒体文件。
 
 ## 常见问题
 
+### OCR 识别不准怎么办？
+
+OCR 准确率取决于图片清晰度、字体、压缩程度和排版。建议优先使用清晰原图；如果截图压缩严重、字很小或背景复杂，任何本地 OCR 都可能出现错字。
+
 ### OCR 第一次很慢
 
-默认的 PaddleOCR 首次运行会下载 PP-OCRv5 模型，后续会直接使用本地缓存。若只想快速粗提取，可以在网页里选择 RapidOCR 快速模式。
+RapidOCR 首次运行会准备模型，后续会快很多。
 
 ### 视频转写第一次很慢
 
-faster-whisper 首次运行会下载模型。默认模型是 `tiny`；如果下载卡住，通常是 HuggingFace 网络访问较慢，可以配置代理后重试。
+faster-whisper 首次运行会下载 Whisper 模型。默认模型是 `tiny`；如果下载卡住，通常是 HuggingFace 网络访问较慢，可以配置代理后重试。
 
 ### 小红书链接解析失败
 
 通常是链接不可访问、Cookie 缺失、风控或网络问题。可以先把媒体文件保存到本地，再用本工具处理。
 
-### 可以处理博主页吗
+### 可以处理博主主页吗？
 
-当前不支持自动抓取博主页全部帖子。请使用帖子链接批量处理，每行一个链接。
+当前不支持自动抓取博主主页全部帖子。请使用帖子链接批量处理，每行一个链接。
+
+## 项目结构
+
+```text
+src/xhs_image_ocr/
+  cli.py          命令行入口
+  webapp.py       本地 Web 服务
+  core.py         提取流程编排
+  ocr.py          图片 OCR
+  transcribe.py   视频转写
+  output.py       Word/TXT/Markdown/JSON 导出
+  xhs_downloader.py
+                 小红书帖子解析与媒体下载
+```
 
 ## 免责声明
 
-本项目仅用于个人学习、整理自己可正常访问的内容。请遵守平台规则、版权要求和当地法律法规。
+本项目仅用于个人学习、研究和整理自己可正常访问的内容。请遵守平台规则、版权要求和当地法律法规。使用本项目产生的风险由使用者自行承担。
 
 ## 许可证
 

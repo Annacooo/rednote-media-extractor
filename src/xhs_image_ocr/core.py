@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Callable
 
 from .models import ExtractionResult, PostInfo
-from .ocr import RapidOCREngine, create_ocr_engine, ocr_engine_label
+from .ocr import RapidOCREngine
 from .output import write_outputs
 from .utils import (
     IMAGE_SUFFIXES,
@@ -35,7 +35,6 @@ def extract(
     min_score: float = 0.3,
     progress: ProgressCallback | None = None,
     whisper_model: str = "tiny",
-    ocr_engine: str = "paddle",
 ) -> ExtractionResult:
     def report(percent: int, message: str) -> None:
         if progress:
@@ -82,29 +81,16 @@ def extract(
 
     ocr_results = []
     if image_sources:
-        report(38, f"找到 {len(image_sources)} 张图片，正在加载 {ocr_engine_label(ocr_engine)}")
-        using_paddle = ocr_engine.strip().lower() not in {"rapid", "rapidocr", "fast"}
-        try:
-            engine = create_ocr_engine(ocr_engine, min_score=min_score)
-        except Exception as exc:
-            if ocr_engine.strip().lower() in {"rapid", "rapidocr", "fast"}:
-                raise
-            warnings.append(f"PaddleOCR 加载失败，已改用 RapidOCR 快速模式：{exc}")
-            engine = RapidOCREngine(min_score=min_score)
-            using_paddle = False
-        fallback_engine: RapidOCREngine | None = None
+        report(38, f"找到 {len(image_sources)} 张图片，正在加载 OCR")
+        engine = RapidOCREngine(min_score=min_score)
         total_images = len(image_sources)
         for image_index, (path, source, source_index, post_source) in enumerate(image_sources, start=1):
             report(40 + int((image_index - 1) / total_images * 30), f"OCR 识别 {image_index}/{total_images}")
             try:
                 result = engine.recognize(path, source=source)
             except Exception as exc:
-                if not using_paddle:
-                    warnings.append(f"OCR 识别失败：{source}；原因：{exc}")
-                    continue
-                warnings.append(f"PaddleOCR 识别失败，已对这张图片改用 RapidOCR：{source}；原因：{exc}")
-                fallback_engine = fallback_engine or RapidOCREngine(min_score=min_score)
-                result = fallback_engine.recognize(path, source=source)
+                warnings.append(f"OCR 识别失败：{source}；原因：{exc}")
+                continue
             result.index = source_index
             result.post_source = post_source
             ocr_results.append(result)

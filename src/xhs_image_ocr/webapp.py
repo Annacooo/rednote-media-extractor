@@ -45,7 +45,6 @@ def create_app(downloader_path: Path | None = None) -> FastAPI:
     @app.post("/api/jobs")
     async def create_job(
         links: str = Form(""),
-        ocr_engine: str = Form("paddle"),
         files: list[UploadFile] | None = File(default=None),
     ) -> JSONResponse:
         run_dir = Path("outputs") / timestamp()
@@ -58,7 +57,7 @@ def create_app(downloader_path: Path | None = None) -> FastAPI:
         with app.state.jobs_lock:
             app.state.jobs[job_id] = job
 
-        app.state.executor.submit(_run_job, app, job_id, items, run_dir, ocr_engine)
+        app.state.executor.submit(_run_job, app, job_id, items, run_dir)
         return JSONResponse({"job_id": job_id})
 
     @app.get("/api/jobs/{job_id}")
@@ -103,7 +102,6 @@ def create_app(downloader_path: Path | None = None) -> FastAPI:
     @app.post("/api/extract")
     async def api_extract(
         links: str = Form(""),
-        ocr_engine: str = Form("paddle"),
         files: list[UploadFile] | None = File(default=None),
     ) -> JSONResponse:
         run_dir = Path("outputs") / timestamp()
@@ -116,7 +114,6 @@ def create_app(downloader_path: Path | None = None) -> FastAPI:
             output_dir=run_dir,
             downloader_path=app.state.downloader_path,
             install_downloader=False,
-            ocr_engine=ocr_engine,
         )
         return JSONResponse(_serialize_result(result))
 
@@ -146,7 +143,6 @@ def _run_job(
     job_id: str,
     items: list[str],
     run_dir: Path,
-    ocr_engine: str,
 ) -> None:
     def update(progress: int, message: str) -> None:
         with app.state.jobs_lock:
@@ -162,7 +158,6 @@ def _run_job(
             output_dir=run_dir,
             downloader_path=app.state.downloader_path,
             install_downloader=False,
-            ocr_engine=ocr_engine,
             progress=update,
         )
         with app.state.jobs_lock:
