@@ -4,7 +4,9 @@ import os
 import shutil
 import subprocess
 import time
+from contextlib import contextmanager
 from pathlib import Path
+from threading import Lock
 from typing import Any
 from urllib.parse import urlparse
 
@@ -16,10 +18,17 @@ from .utils import IMAGE_SUFFIXES, VIDEO_SUFFIXES, is_url
 
 DEFAULT_REPO_URL = "https://github.com/JoeanAmier/XHS-Downloader.git"
 DEFAULT_API_URL = "http://127.0.0.1:5556"
+_DOWNLOADER_API_LOCK = Lock()
 
 
 class DownloaderMissingError(RuntimeError):
     pass
+
+
+@contextmanager
+def downloader_api_lock():
+    with _DOWNLOADER_API_LOCK:
+        yield
 
 
 class XHSDownloaderClient:
@@ -149,6 +158,16 @@ class XHSDownloaderClient:
             return False
 
     def _request_detail(self, url: str, download: bool, timeout: int) -> Any:
+        try:
+            return self._request_detail_once(url, download=download, timeout=timeout)
+        except httpx.HTTPStatusError as exc:
+            status = exc.response.status_code
+            if status < 500:
+                raise
+            self.restart_server()
+            return self._request_detail_once(url, download=download, timeout=timeout)
+
+    def _request_detail_once(self, url: str, download: bool, timeout: int) -> Any:
         payload: dict[str, Any] = {
             "url": url,
             "download": download,
@@ -162,6 +181,12 @@ class XHSDownloaderClient:
         response.raise_for_status()
         return response.json()
 
+    def restart_server(self) -> None:
+        self.close()
+        _stop_listening_processes(self.api_url)
+        time.sleep(1)
+        self.start_server()
+
     def close(self) -> None:
         if self._process and self._process.poll() is None:
             self._process.terminate()
@@ -169,6 +194,7 @@ class XHSDownloaderClient:
                 self._process.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 self._process.kill()
+        self._process = None
 
 
 def setup_downloader(repo_path: Path, repo_url: str = DEFAULT_REPO_URL) -> None:
@@ -368,6 +394,76 @@ def _creation_flags() -> int:
     if os.name == "nt":
         return subprocess.CREATE_NO_WINDOW
     return 0
+
+
+def _stop_listening_processes(api_url: str) -> None:
+    parsed = urlparse(api_url)
+    host = parsed.hostname or ""
+    if host not in {"127.0.0.1", "localhost", "0.0.0.0"}:
+        return
+    port = parsed.port
+    if not port:
+        return
+    for pid in _listening_pids(port):
+        if pid == os.getpid():
+            continue
+        _kill_process_tree(pid)
+
+
+def _listening_pids(port: int) -> set[int]:
+    if os.name == "nt":
+        result = subprocess.run(
+            ["netstat", "-ano", "-p", "tcp"],
+            capture_output=True,
+            text=True,
+            check=False,
+            creationflags=_creation_flags(),
+        )
+        pids: set[int] = set()
+        for line in result.stdout.splitlines():
+            parts = line.split()
+            if len(parts) < 5:
+                continue
+            local_address = parts[1]
+            state = parts[3].upper()
+            if state == "LISTENING" and _address_uses_port(local_address, port):
+                try:
+                    pids.add(int(parts[-1]))
+                except ValueError:
+                    continue
+        return pids
+    lsof = shutil.which("lsof")
+    if not lsof:
+        return set()
+    result = subprocess.run(
+        [lsof, "-ti", f"tcp:{port}", "-sTCP:LISTEN"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return {int(line) for line in result.stdout.splitlines() if line.strip().isdigit()}
+
+
+def _address_uses_port(address: str, port: int) -> bool:
+    return address.endswith(f":{port}") or address.endswith(f".{port}")
+
+
+def _kill_process_tree(pid: int) -> None:
+    if os.name == "nt":
+        subprocess.run(
+            ["taskkill", "/PID", str(pid), "/F", "/T"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+            creationflags=_creation_flags(),
+        )
+        return
+    subprocess.run(
+        ["kill", "-TERM", str(pid)],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
 
 
 def _server_command(repo_path: Path) -> list[str]:

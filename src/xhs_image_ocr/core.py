@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import shutil
+from contextlib import nullcontext
 from pathlib import Path
 from typing import Callable
 
@@ -20,7 +21,13 @@ from .utils import (
     timestamp,
 )
 from .transcribe import transcribe_with_subprocess
-from .xhs_downloader import DownloaderMissingError, XHSDownloaderClient, download_image_urls, download_media_urls
+from .xhs_downloader import (
+    DownloaderMissingError,
+    XHSDownloaderClient,
+    downloader_api_lock,
+    download_image_urls,
+    download_media_urls,
+)
 
 ProgressCallback = Callable[[int, str], None]
 
@@ -56,22 +63,24 @@ def extract(
         cookie=cookie,
         proxy=proxy,
     )
+    lock_context = downloader_api_lock() if any(is_url(item) and is_xhs_url(item) for item in inputs) else nullcontext()
     try:
         total_inputs = max(len(inputs), 1)
-        for input_index, item in enumerate(inputs, start=1):
-            report(5 + int((input_index - 1) / total_inputs * 30), f"解析输入 {input_index}/{total_inputs}")
-            _collect_item(
-                item=item,
-                image_dir=image_dir,
-                video_dir=video_dir,
-                downloader=downloader,
-                install_downloader=install_downloader,
-                warnings=warnings,
-                posts=posts,
-                report=report,
-                image_sources=image_sources,
-                video_sources=video_sources,
-            )
+        with lock_context:
+            for input_index, item in enumerate(inputs, start=1):
+                report(5 + int((input_index - 1) / total_inputs * 30), f"解析输入 {input_index}/{total_inputs}")
+                _collect_item(
+                    item=item,
+                    image_dir=image_dir,
+                    video_dir=video_dir,
+                    downloader=downloader,
+                    install_downloader=install_downloader,
+                    warnings=warnings,
+                    posts=posts,
+                    report=report,
+                    image_sources=image_sources,
+                    video_sources=video_sources,
+                )
     finally:
         downloader.close()
 
