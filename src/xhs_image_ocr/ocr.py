@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -65,6 +66,98 @@ class RapidOCREngine:
             return _sort_lines(rows)
 
         return []
+
+
+class PaddleOCREngine:
+    def __init__(self, min_score: float = 0.3) -> None:
+        os.environ["PADDLE_PDX_ENABLE_MKLDNN_BYDEFAULT"] = "0"
+        os.environ["FLAGS_use_mkldnn"] = "0"
+
+        from paddleocr import PaddleOCR
+
+        self.min_score = min_score
+        self.engine = PaddleOCR(
+            lang="ch",
+            use_doc_orientation_classify=False,
+            use_doc_unwarping=False,
+            use_textline_orientation=False,
+        )
+
+    def recognize(self, image_path: Path, source: str) -> ImageOCRResult:
+        raw = self.engine.predict(str(image_path))
+        lines = self._extract_lines(raw)
+        lines = [line for line in lines if line.text.strip()]
+        if self.min_score is not None:
+            lines = [
+                line
+                for line in lines
+                if line.score is None or line.score >= self.min_score
+            ]
+        return ImageOCRResult(image_path=image_path, source=source, lines=lines)
+
+    def _extract_lines(self, raw: Any) -> list[OCRLine]:
+        rows: list[OCRLine] = []
+        pages = raw if isinstance(raw, list) else [raw]
+        for page in pages:
+            payload = _paddle_payload(page)
+            texts = _as_list(payload.get("rec_texts"))
+            scores = _as_list(payload.get("rec_scores"))
+            boxes = _as_list(payload.get("rec_polys") or payload.get("rec_boxes"))
+            for index, text in enumerate(texts):
+                rows.append(
+                    OCRLine(
+                        text=str(text),
+                        score=_safe_float(scores[index]) if index < len(scores) else None,
+                        box=_to_paddle_box(boxes[index]) if index < len(boxes) else None,
+                    )
+                )
+        return _sort_lines(rows)
+
+
+def create_ocr_engine(name: str = "paddle", min_score: float = 0.3):
+    normalized = name.strip().lower()
+    if normalized in {"rapid", "rapidocr", "fast"}:
+        return RapidOCREngine(min_score=min_score)
+    if normalized in {"paddle", "paddleocr", "accurate"}:
+        return PaddleOCREngine(min_score=min_score)
+    raise ValueError(f"不支持的 OCR 引擎：{name}")
+
+
+def ocr_engine_label(name: str = "paddle") -> str:
+    normalized = name.strip().lower()
+    if normalized in {"rapid", "rapidocr", "fast"}:
+        return "RapidOCR 快速模式"
+    if normalized in {"paddle", "paddleocr", "accurate"}:
+        return "PaddleOCR 准确模式"
+    return name
+
+
+def _paddle_payload(page: Any) -> dict:
+    if hasattr(page, "json") and isinstance(page.json, dict):
+        data = page.json
+        return data.get("res", data)
+    if isinstance(page, dict):
+        return page.get("res", page)
+    return {}
+
+
+def _to_paddle_box(value: Any) -> list | None:
+    plain = _to_plain(value)
+    if not plain:
+        return None
+    if (
+        isinstance(plain, list)
+        and len(plain) == 4
+        and all(isinstance(item, (int, float)) for item in plain)
+    ):
+        x_min, y_min, x_max, y_max = plain
+        return [
+            [x_min, y_min],
+            [x_max, y_min],
+            [x_max, y_max],
+            [x_min, y_max],
+        ]
+    return plain
 
 
 def _safe_float(value: Any) -> float | None:

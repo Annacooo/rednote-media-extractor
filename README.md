@@ -9,6 +9,7 @@
 - [x] 支持本地图片、视频、文件夹批量处理
 - [x] 支持多链接批量输入：每行一个链接，也可以直接粘贴分享文案
 - [x] 自动解析帖子标题、正文、作者和标签
+- [x] 支持 PaddleOCR 准确模式和 RapidOCR 快速模式
 - [x] 智能整理 OCR 换行，输出更自然的段落
 - [x] 视频文字稿自动转为简体中文，并进行基础标点和分段整理
 - [x] 支持 Web 界面和命令行
@@ -19,7 +20,7 @@
 项目把下载、识别和导出拆成独立流程：
 
 1. 使用 [XHS-Downloader](https://github.com/JoeanAmier/XHS-Downloader) 解析小红书帖子并下载媒体文件
-2. 使用 RapidOCR 识别图片中的中文文字
+2. 默认使用 PaddleOCR / PP-OCRv5 识别图片中的中文文字，也可切换 RapidOCR 快速模式
 3. 使用 faster-whisper 转写视频中的语音
 4. 生成结构化结果和可阅读文档
 
@@ -103,6 +104,15 @@ uv run rednote-extractor extract "视频链接或路径" --whisper-model small
 
 模型越大，转写质量通常越好，但速度更慢、占用更高。默认使用 `tiny`。
 
+选择图片 OCR 引擎：
+
+```powershell
+uv run rednote-extractor extract "图片或帖子链接" --ocr-engine paddle
+uv run rednote-extractor extract "图片或帖子链接" --ocr-engine rapid
+```
+
+`paddle` 更适合中文长图和截图，准确率更高但第一次会下载模型；`rapid` 更轻、更快。
+
 ## 输出文件
 
 结果默认保存在 `outputs/<时间>/`：
@@ -128,7 +138,7 @@ uv run rednote-extractor extract "视频链接或路径" --whisper-model small
 
 ### OCR 第一次很慢
 
-RapidOCR 首次运行会准备模型，后续会快很多。
+默认的 PaddleOCR 首次运行会下载 PP-OCRv5 模型，后续会直接使用本地缓存。若只想快速粗提取，可以在网页里选择 RapidOCR 快速模式。
 
 ### 视频转写第一次很慢
 

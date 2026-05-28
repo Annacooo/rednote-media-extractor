@@ -47,7 +47,8 @@ label {
 
 textarea,
 input[type="file"],
-input[type="number"] {
+input[type="number"],
+select {
   width: 100%;
   border: 1px solid #d1d5db;
   border-radius: 6px;
@@ -63,7 +64,8 @@ textarea {
 }
 
 input[type="file"],
-input[type="number"] {
+input[type="number"],
+select {
   padding: 10px;
 }
 
