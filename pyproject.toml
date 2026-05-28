@@ -16,6 +16,7 @@ dependencies = [
     "python-multipart>=0.0.9",
     "rapidocr>=3.4.0",
     "uvicorn[standard]>=0.30.0",
+    "zhconv>=1.4.3",
 ]
 
 [project.scripts]

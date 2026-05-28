@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 import re
 
+_OPENCC_CONVERTER = None
+
 
 @dataclass
 class OCRLine:
@@ -106,15 +108,122 @@ def smart_reflow(lines: list[OCRLine]) -> str:
 
 
 def smart_join_sentences(parts: list[str]) -> str:
-    text = ""
+    sentences: list[str] = []
     for part in parts:
-        cleaned = part.strip()
+        cleaned = _normalize_transcript_text(part)
         if cleaned:
-            text = _join_text(text, cleaned)
+            sentences.extend(_split_transcript_sentence(cleaned))
+    return _paragraphize_transcript(sentences)
+
+
+def _normalize_transcript_text(text: str) -> str:
+    text = _to_simplified(text)
     text = re.sub(r"\s+", " ", text).strip()
-    text = re.sub(r"([。！？!?])\s*", r"\1\n\n", text)
-    text = re.sub(r"\n{3,}", "\n\n", text)
+    text = re.sub(r"(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])", "", text)
+    text = re.sub(r"(?<=[\u4e00-\u9fff]),(?=[\u4e00-\u9fff])", "，", text)
+    text = re.sub(r"(?<=[\u4e00-\u9fff]);(?=[\u4e00-\u9fff])", "；", text)
+    text = re.sub(r"(?<=[\u4e00-\u9fff]):(?=[\u4e00-\u9fff])", "：", text)
+    text = text.replace("?", "？").replace("!", "！")
+    text = re.sub(r"\s*([，。！？；：、])\s*", r"\1", text)
+    text = re.sub(r"([，、；：]){2,}", r"\1", text)
+    text = re.sub(r"([。！？]){2,}", r"\1", text)
     return text.strip()
+
+
+def _to_simplified(text: str) -> str:
+    global _OPENCC_CONVERTER
+    try:
+        from zhconv import convert
+
+        return convert(text, "zh-cn")
+    except Exception:
+        pass
+    try:
+        from opencc import OpenCC
+
+        if _OPENCC_CONVERTER is None:
+            _OPENCC_CONVERTER = OpenCC("t2s")
+        converted = _OPENCC_CONVERTER.convert(text)
+        if converted.count("?") <= text.count("?") + 2:
+            return converted
+    except Exception:
+        pass
+    return text
+
+
+def _split_transcript_sentence(text: str) -> list[str]:
+    pieces = re.split(r"(?<=[。！？；])", text)
+    sentences: list[str] = []
+    for piece in pieces:
+        piece = piece.strip()
+        if not piece:
+            continue
+        if _has_enough_sentence_marks(piece) or _visible_len(piece) <= 48:
+            sentences.append(_ensure_sentence_end(piece))
+            continue
+        sentences.extend(_split_loose_chinese_text(piece))
+    return sentences
+
+
+def _has_enough_sentence_marks(text: str) -> bool:
+    length = max(_visible_len(text), 1)
+    marks = len(re.findall(r"[。！？；]", text))
+    return marks >= max(1, length // 90)
+
+
+def _split_loose_chinese_text(text: str) -> list[str]:
+    sentences: list[str] = []
+    current = ""
+    for char in text:
+        current += char
+        length = _visible_len(current)
+        if char in "。！？；":
+            sentences.append(current.strip())
+            current = ""
+        elif length >= 46 and char in "，、；：":
+            sentences.append(_ensure_sentence_end(current))
+            current = ""
+        elif length >= 56 and char in "了呢吗吧啊呀哦嘛":
+            sentences.append(_ensure_sentence_end(current))
+            current = ""
+        elif length >= 78:
+            sentences.append(_ensure_sentence_end(current))
+            current = ""
+    if current.strip():
+        sentences.append(_ensure_sentence_end(current))
+    return sentences
+
+
+def _ensure_sentence_end(text: str) -> str:
+    text = text.strip().rstrip("，、；：,;:")
+    if not text:
+        return ""
+    if text.endswith(("。", "！", "？", "；")):
+        return text
+    return f"{text}。"
+
+
+def _paragraphize_transcript(sentences: list[str]) -> str:
+    paragraphs: list[str] = []
+    current = ""
+    for sentence in sentences:
+        sentence = sentence.strip()
+        if not sentence:
+            continue
+        if not current:
+            current = sentence
+        elif _visible_len(current) + _visible_len(sentence) <= 150:
+            current = _join_text(current, sentence)
+        else:
+            paragraphs.append(current)
+            current = sentence
+    if current:
+        paragraphs.append(current)
+    return "\n\n".join(paragraphs)
+
+
+def _visible_len(text: str) -> int:
+    return len(re.sub(r"\s+", "", text))
 
 
 def _clean_line(text: str) -> str:

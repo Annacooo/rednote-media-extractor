@@ -27,6 +27,9 @@ class FasterWhisperTranscriber:
             str(video_path),
             vad_filter=True,
             beam_size=5,
+            language="zh",
+            task="transcribe",
+            initial_prompt="以下是普通话内容，请使用简体中文输出，并补全自然的中文标点。",
         )
         rows = [
             TranscriptSegment(
