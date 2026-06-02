@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from .cleaner import light_clean_text
 from .core import extract
 from .utils import read_inputs
 from .webapp import run_web
@@ -32,6 +33,11 @@ def main() -> None:
     web_parser.add_argument("--port", type=int, default=8787)
     web_parser.add_argument("--downloader-path", default="tools/XHS-Downloader")
 
+    clean_parser = subparsers.add_parser("clean", help="轻度清洗粘贴文本或文稿")
+    clean_parser.add_argument("text", nargs="*", help="需要清洗的文字")
+    clean_parser.add_argument("--input-file", help="从文本文件读取")
+    clean_parser.add_argument("--output-file", help="保存清洗结果")
+
     args = parser.parse_args()
 
     if args.command == "setup-downloader":
@@ -41,6 +47,21 @@ def main() -> None:
 
     if args.command == "web":
         run_web(host=args.host, port=args.port, downloader_path=Path(args.downloader_path))
+        return
+
+    if args.command == "clean":
+        if args.input_file:
+            source_text = Path(args.input_file).read_text(encoding="utf-8")
+        else:
+            source_text = " ".join(args.text)
+        if not source_text.strip():
+            parser.error("请提供需要清洗的文字，或使用 --input-file。")
+        cleaned = light_clean_text(source_text)
+        if args.output_file:
+            Path(args.output_file).write_text(cleaned, encoding="utf-8")
+            print(f"已保存：{Path(args.output_file).resolve()}")
+        else:
+            print(cleaned)
         return
 
     if args.command == "extract":

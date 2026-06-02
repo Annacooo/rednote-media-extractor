@@ -3,9 +3,17 @@ const statusEl = document.querySelector("#status");
 const resultsEl = document.querySelector("#results");
 const submitBtn = document.querySelector("#submit");
 const copyBtn = document.querySelector("#copy-all");
+const cleanAllBtn = document.querySelector("#clean-all");
 const progressBar = document.querySelector("#progress-bar");
+const cleanForm = document.querySelector("#clean-form");
+const cleanInput = document.querySelector("#clean-input");
+const cleanSubmitBtn = document.querySelector("#clean-submit");
+const copyCleanBtn = document.querySelector("#copy-clean");
+const cleanStatusEl = document.querySelector("#clean-status");
+const cleanOutputEl = document.querySelector("#clean-output");
 
 let combinedText = "";
+let cleanedText = "";
 let pollTimer = null;
 
 form.addEventListener("submit", async (event) => {
@@ -13,6 +21,7 @@ form.addEventListener("submit", async (event) => {
   statusEl.textContent = "处理中...";
   submitBtn.disabled = true;
   copyBtn.disabled = true;
+  cleanAllBtn.disabled = true;
   progressBar.style.width = "1%";
   resultsEl.innerHTML = "";
   combinedText = "";
@@ -45,6 +54,50 @@ copyBtn.addEventListener("click", async () => {
   statusEl.textContent = "已复制全部文字。";
 });
 
+cleanAllBtn.addEventListener("click", async () => {
+  if (!combinedText) return;
+  cleanAllBtn.disabled = true;
+  statusEl.textContent = "正在清洗...";
+  try {
+    const text = await cleanText(combinedText);
+    renderCleanedResult(text);
+    statusEl.textContent = "清洗完成。";
+  } catch (error) {
+    statusEl.textContent = error.message || "清洗失败";
+  } finally {
+    cleanAllBtn.disabled = !combinedText;
+  }
+});
+
+cleanForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const source = cleanInput.value.trim();
+  if (!source) {
+    cleanStatusEl.textContent = "请粘贴文字。";
+    return;
+  }
+  cleanSubmitBtn.disabled = true;
+  copyCleanBtn.disabled = true;
+  cleanStatusEl.textContent = "正在清洗...";
+  try {
+    cleanedText = await cleanText(source);
+    cleanOutputEl.hidden = false;
+    cleanOutputEl.textContent = cleanedText || "没有可保留的内容。";
+    copyCleanBtn.disabled = !cleanedText;
+    cleanStatusEl.textContent = "清洗完成。";
+  } catch (error) {
+    cleanStatusEl.textContent = error.message || "清洗失败";
+  } finally {
+    cleanSubmitBtn.disabled = false;
+  }
+});
+
+copyCleanBtn.addEventListener("click", async () => {
+  if (!cleanedText) return;
+  await navigator.clipboard.writeText(cleanedText);
+  cleanStatusEl.textContent = "已复制清洗结果。";
+});
+
 function renderResults(data, jobId = null) {
   const warnings = data.warnings || [];
   for (const warning of warnings) {
@@ -63,6 +116,7 @@ function renderResults(data, jobId = null) {
     ...videos.map((item) => item.text).filter(Boolean),
   ].join("\n\n");
   copyBtn.disabled = !combinedText;
+  cleanAllBtn.disabled = !combinedText;
 
   renderDownloads(data, jobId);
 
@@ -112,6 +166,47 @@ function renderResults(data, jobId = null) {
     node.textContent = "没有识别到图片或视频文字稿。";
     resultsEl.appendChild(node);
   }
+}
+
+async function cleanText(text) {
+  const formData = new FormData();
+  formData.append("text", text);
+  const response = await fetch("/api/clean", {
+    method: "POST",
+    body: formData,
+  });
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data.error || "清洗失败");
+  }
+  return data.text || "";
+}
+
+function renderCleanedResult(text) {
+  const existing = document.querySelector("#cleaned-result-card");
+  if (existing) {
+    existing.remove();
+  }
+  const node = document.createElement("article");
+  node.className = "result";
+  node.id = "cleaned-result-card";
+  const title = document.createElement("h2");
+  title.textContent = "轻度清洗结果";
+  const actions = document.createElement("div");
+  actions.className = "download-links";
+  const copyLink = document.createElement("a");
+  copyLink.href = "#";
+  copyLink.textContent = "复制";
+  copyLink.addEventListener("click", async (event) => {
+    event.preventDefault();
+    await navigator.clipboard.writeText(text);
+    statusEl.textContent = "已复制清洗结果。";
+  });
+  actions.appendChild(copyLink);
+  const pre = document.createElement("pre");
+  pre.textContent = text || "没有可保留的内容。";
+  node.append(title, actions, pre);
+  resultsEl.prepend(node);
 }
 
 function renderDownloads(data, jobId) {

@@ -14,6 +14,7 @@
 - [x] 支持本地图片、视频、文件夹批量处理
 - [x] 支持智能整理 OCR 换行，输出更自然的段落
 - [x] 支持视频文字稿简体中文整理、基础标点和分段
+- [x] 支持广告与口语轻度清洗，可用于提取结果或单独粘贴文本
 - [x] 支持进度条、批量任务状态和下载结果
 - [x] 支持导出 `docx`、`txt`、`md`、`json`
 
@@ -25,7 +26,8 @@
 2. 使用 RapidOCR 识别图片中的中文文字
 3. 使用 faster-whisper 转写视频中的语音
 4. 对 OCR 与转写结果做基础排版整理
-5. 生成可阅读文档和结构化结果
+5. 可选进行广告、口语词和无意义重复的轻度清洗
+6. 生成可阅读文档和结构化结果
 
 ## 环境要求
 
@@ -107,6 +109,18 @@ uv run rednote-extractor extract "视频链接或路径" --whisper-model small
 
 模型越大，转写质量通常越好，但速度更慢、占用更高。默认使用 `tiny`。
 
+轻度清洗粘贴文本：
+
+```powershell
+uv run rednote-extractor clean "家人们这个真的真的很好用，链接在评论区哈哈哈"
+```
+
+也可以处理文本文件：
+
+```powershell
+uv run rednote-extractor clean --input-file raw.txt --output-file clean.txt
+```
+
 ## 输出文件
 
 结果默认保存在 `outputs/<时间>/`：
@@ -133,6 +147,10 @@ uv run rednote-extractor extract "视频链接或路径" --whisper-model small
 ### OCR 识别不准怎么办？
 
 OCR 准确率取决于图片清晰度、字体、压缩程度和排版。建议优先使用清晰原图；如果截图压缩严重、字很小或背景复杂，任何本地 OCR 都可能出现错字。
+
+### 轻度清洗会改写原意吗？
+
+不会主动重写内容。它主要删除明显广告引导、链接、重复语气词、表情符号和过度口语填充，尽量保留原句含义。
 
 ### OCR 第一次很慢
 

@@ -14,7 +14,10 @@
             <h1>RedNote Media Extractor</h1>
             <p>批量提取小红书图片文字和视频文字稿。</p>
           </div>
-          <button id="copy-all" type="button" disabled>复制全部</button>
+          <div class="title-actions">
+            <button id="clean-all" type="button" disabled>清洗全部</button>
+            <button id="copy-all" type="button" disabled>复制全部</button>
+          </div>
         </div>
 
         <form id="extract-form">
@@ -32,6 +35,20 @@
             <div id="progress-bar"></div>
           </div>
         </form>
+      </section>
+
+      <section class="panel cleaner-panel">
+        <h2>轻度清洗</h2>
+        <form id="clean-form">
+          <label for="clean-input">文本</label>
+          <textarea id="clean-input" rows="7" placeholder="粘贴评论或文稿"></textarea>
+          <div class="actions">
+            <button id="clean-submit" type="submit">开始清洗</button>
+            <button id="copy-clean" type="button" class="secondary" disabled>复制结果</button>
+            <span id="clean-status"></span>
+          </div>
+        </form>
+        <pre id="clean-output" class="clean-output" hidden></pre>
       </section>
 
       <section class="results" id="results"></section>

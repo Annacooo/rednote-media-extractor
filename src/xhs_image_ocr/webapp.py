@@ -12,6 +12,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from .cleaner import light_clean_text
 from .core import extract
 from .models import ExtractionResult
 from .utils import read_inputs, timestamp
@@ -116,6 +117,13 @@ def create_app(downloader_path: Path | None = None) -> FastAPI:
             install_downloader=False,
         )
         return JSONResponse(_serialize_result(result))
+
+    @app.post("/api/clean")
+    async def api_clean(text: str = Form("")) -> JSONResponse:
+        if not text.strip():
+            return JSONResponse({"error": "请粘贴需要清洗的文字。"}, status_code=400)
+        cleaned = light_clean_text(text)
+        return JSONResponse({"text": cleaned})
 
     return app
 
